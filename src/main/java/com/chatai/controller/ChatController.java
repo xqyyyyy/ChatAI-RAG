@@ -496,8 +496,18 @@ public class ChatController {
             knowledgeBuilder.append("\n\n【知识库片段参考】\n");
             int idx = 1;
             for (com.chatai.entity.KnowledgeChunk chunk : chunks) {
-                knowledgeBuilder.append("[片段").append(idx).append("] ");
-                if (chunk.getSection() != null) knowledgeBuilder.append(chunk.getSection()).append(": ");
+                // 获取文件名
+                String fileName = "";
+                com.chatai.entity.Knowledge knowledge = knowledgeService.getKnowledgeById(chunk.getFileId());
+                if (knowledge != null && knowledge.getFileName() != null) {
+                    fileName = knowledge.getFileName();
+                }
+                // 拼接来源
+                knowledgeBuilder.append("[来源: ")
+                    .append(fileName)
+                    .append(" ")
+                    .append(chunk.getSection() != null ? chunk.getSection() : "")
+                    .append("] ");
                 knowledgeBuilder.append(chunk.getContent());
                 knowledgeBuilder.append("\n");
                 idx++;

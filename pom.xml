@@ -155,6 +155,10 @@
             <artifactId>mybatis-plus-jsqlparser</artifactId>
             <version>3.5.12</version> <!-- 确保版本和 MyBatis Plus 主包一致 -->
         </dependency>
+        <dependency>
+            <groupId>org.springframework.ai</groupId>
+            <artifactId>spring-ai-starter-mcp-client</artifactId>
+        </dependency>
     </dependencies>
     <dependencyManagement>
         <dependencies>

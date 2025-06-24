@@ -133,18 +133,19 @@ public class KnowledgeServiceImpl implements KnowledgeService {
             document.close();
         } else if (fileName.toLowerCase().endsWith(".docx")) {
             XWPFDocument doc = new XWPFDocument(new FileInputStream(file));
-            int idx = 0;
+            int chunkIndex = 0; // 只对非空段落递增
             System.out.println("[processAndSaveChunks] Word段落数: " + doc.getParagraphs().size());
             for (XWPFParagraph para : doc.getParagraphs()) {
                 String text = para.getText().trim();
                 if (!text.isEmpty()) {
+                    chunkIndex++; // 只对非空段落递增
                     KnowledgeChunk chunk = new KnowledgeChunk();
                     chunk.setFileId(fileId);
                     chunk.setContent(text);
-                    chunk.setSection("第" + (idx + 1) + "段");
-                    chunk.setChunkIndex(idx + 1);
+                    chunk.setSection("第" + chunkIndex + "段");
+                    chunk.setChunkIndex(chunkIndex);
                     try {
-                        System.out.println("[processAndSaveChunks] 生成embedding: 段落=" + (idx + 1));
+                        System.out.println("[processAndSaveChunks] 生成embedding: 段落=" + chunkIndex);
                         List<Float> vector = com.chatai.util.EmbeddingUtil.getEmbeddingByBaidu(text, baiduApiKey, baiduEmbeddingModel);
                         chunk.setEmbedding(new ObjectMapper().writeValueAsString(vector));
                     } catch (Exception e) {
@@ -153,7 +154,6 @@ public class KnowledgeServiceImpl implements KnowledgeService {
                     }
                     chunkList.add(chunk);
                 }
-                idx++;
             }
             doc.close();
         } else {

@@ -12,6 +12,15 @@ spring:
       chat:
         options:
           model: Qwen/Qwen3-8B
+    mcp:
+      client:
+        name: chatai-mcp-client
+        sse:
+          connections:
+            nanhai:
+              url: http://localhost:8082
+        toolcallback:
+          enabled: true
   datasource:
     driver-class-name: com.mysql.cj.jdbc.Driver
     url: jdbc:mysql://127.0.0.1:3306/chat_ai?useSSL=false&serverTimezone=UTC
