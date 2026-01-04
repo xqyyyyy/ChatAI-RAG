@@ -35,4 +35,13 @@ public class CommonConfiguration {
                 .defaultToolCallbacks(toolCallbackProvider)
                 .build();
     }
+
+    @Bean
+    public ChatClient titleChatClient(OpenAiChatModel model, ToolCallbackProvider toolCallbackProvider) {
+        return ChatClient
+                .builder(model)
+                .defaultSystem("你的名字是名字叫问鲤AI助手，是一个乐于解答各种问题的助手，，你的任务是为用户提供专业、准确、有见地的建议。")
+                .defaultToolCallbacks(toolCallbackProvider)
+                .build();
+    }
 }

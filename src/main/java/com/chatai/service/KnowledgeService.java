@@ -27,4 +27,16 @@ public interface KnowledgeService {
      * 用AI判断是否为产品参数查询意图
      */
     boolean isProductParamQueryAI(String message);
+    /**
+     * 多条件筛选知识库文件
+     */
+    List<Knowledge> filterKnowledge(String fileName, String fileType, String description, java.time.LocalDateTime startTime, java.time.LocalDateTime endTime);
+    /**
+     * 一键删除所有知识库文件
+     */
+    void deleteAllKnowledge();
+    /**
+     * 更新知识库文件名
+     */
+    int updateFileName(Long id, String fileName);
 } 

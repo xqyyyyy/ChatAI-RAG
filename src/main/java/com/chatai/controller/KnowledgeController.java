@@ -94,14 +94,10 @@ public class KnowledgeController {
         return Result.ok();
     }
 
-    @PostMapping("/searchChunks")
-    public Result searchChunks(@RequestParam String query, @RequestParam(defaultValue = "5") int topN) {
-        try {
-            List<KnowledgeChunk> chunks = knowledgeService.searchRelevantChunks(query, topN);
-            return Result.ok(chunks);
-        } catch (Exception e) {
-            return Result.fail("检索失败: " + e.getMessage());
-        }
+    @PostMapping("/updateName")
+    public Result updateFileName(@RequestParam("id") Long id, @RequestParam("fileName") String fileName) {
+        knowledgeService.updateFileName(id, fileName);
+        return Result.ok();
     }
 
     @PostMapping(value = "/knowledge-cs", produces = "text/event-stream;charset=UTF-8")
@@ -156,5 +152,35 @@ public class KnowledgeController {
                 message, conversationId, prompt, max_tokens, temperature, top_p, topN
             );
         }
+    }
+
+    /**
+     * 多条件筛选知识库文件（POST版）
+     */
+    @PostMapping("/filterList")
+    public Result filterKnowledgeList(@RequestBody java.util.Map<String, String> params) {
+        String fileName = params.getOrDefault("fileName", null);
+        String fileType = params.getOrDefault("fileType", null);
+        String description = params.getOrDefault("description", null);
+        String startTime = params.getOrDefault("startTime", null);
+        String endTime = params.getOrDefault("endTime", null);
+        java.time.LocalDateTime start = null, end = null;
+        if (startTime != null && !startTime.trim().isEmpty()) {
+            start = java.time.LocalDateTime.parse(startTime);
+        }
+        if (endTime != null && !endTime.trim().isEmpty()) {
+            end = java.time.LocalDateTime.parse(endTime);
+        }
+        java.util.List<Knowledge> files = knowledgeService.filterKnowledge(fileName, fileType, description, start, end);
+        return Result.ok(files);
+    }
+
+    /**
+     * 一键删除所有知识库文件
+     */
+    @PostMapping("/deleteAll")
+    public Result deleteAllKnowledge() {
+        knowledgeService.deleteAllKnowledge();
+        return Result.ok();
     }
 } 

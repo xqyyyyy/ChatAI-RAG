@@ -24,6 +24,7 @@ public class EmbeddingUtil {
         String resp = response.body().string();
         Map map = mapper.readValue(resp, Map.class);
         List data = (List) map.get("data");
+        if (data == null) throw new RuntimeException("Embedding API返回data为null, resp=" + resp);
         Map first = (Map) data.get(0);
         List<?> vector = (List<?>) first.get("embedding");
         List<Float> result = new ArrayList<>();

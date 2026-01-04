@@ -23,4 +23,7 @@ public interface ChatMessagesMapper extends BaseMapper<ChatMessage> {
 
     @Select("SELECT * FROM chat_messages WHERE conversation_id = #{conversationId} AND content = #{content} ORDER BY created_at DESC LIMIT 1")
     ChatMessage selectLastByConversationIdAndContent(@Param("conversationId") String conversationId, @Param("content") String content);
+
+    @Select("SELECT agent_type FROM conversation WHERE id = #{conversationId} LIMIT 1")
+    String getAgentTypeById(@Param("conversationId") String conversationId);
 }

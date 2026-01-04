@@ -33,6 +33,9 @@ import org.xml.sax.SAXException;
 import org.apache.tika.exception.TikaException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import java.util.Map;
+import org.apache.poi.hwpf.HWPFDocument;
+import org.apache.poi.hwpf.usermodel.Range;
+import org.apache.poi.hwpf.usermodel.Paragraph;
 
 @Service
 public class KnowledgeServiceImpl implements KnowledgeService {
@@ -102,7 +105,6 @@ public class KnowledgeServiceImpl implements KnowledgeService {
 
     @Override
     public void processAndSaveChunks(File file, String fileName, Long fileId) throws Exception {
-        System.out.println("[processAndSaveChunks] 开始处理文件: " + fileName + ", fileId=" + fileId);
         List<KnowledgeChunk> chunkList = new ArrayList<>();
         if (fileName.toLowerCase().endsWith(".pdf")) {
             PDDocument document = PDDocument.load(file);
@@ -113,21 +115,33 @@ public class KnowledgeServiceImpl implements KnowledgeService {
                 stripper.setStartPage(i);
                 stripper.setEndPage(i);
                 String text = stripper.getText(document).trim();
+                System.out.println("[processAndSaveChunks] page=" + i + ", text.length=" + (text == null ? -1 : text.length()) + ", text=\"" + (text == null ? "null" : text.replaceAll("\\s+", " ").substring(0, Math.min(50, text.length()))) + "...\"");
                 if (!text.isEmpty()) {
-                    KnowledgeChunk chunk = new KnowledgeChunk();
-                    chunk.setFileId(fileId);
-                    chunk.setContent(text);
-                    chunk.setPageNum(i);
-                    chunk.setChunkIndex(i);
-                    try {
-                        System.out.println("[processAndSaveChunks] 生成embedding: page=" + i);
-                        List<Float> vector = com.chatai.util.EmbeddingUtil.getEmbeddingByBaidu(text, baiduApiKey, baiduEmbeddingModel);
-                        chunk.setEmbedding(new ObjectMapper().writeValueAsString(vector));
-                    } catch (Exception e) {
-                        System.out.println("[processAndSaveChunks] embedding生成失败: " + e.getMessage());
-                        chunk.setEmbedding("[]");
+                    int chunkSize = 1000;
+                    int totalChunks = (text.length() + chunkSize - 1) / chunkSize;
+                    for (int j = 0; j < totalChunks; j++) {
+                        int start = j * chunkSize;
+                        int end = Math.min(text.length(), (j + 1) * chunkSize);
+                        String chunkText = text.substring(start, end);
+                        KnowledgeChunk chunk = new KnowledgeChunk();
+                        chunk.setFileId(fileId);
+                        chunk.setContent(chunkText);
+                        chunk.setPageNum(i);
+                        chunk.setChunkIndex(j + 1);
+                        try {
+                            System.out.println("[processAndSaveChunks] 生成embedding: page=" + i + ", chunkIndex=" + (j+1) + ", chunkText.length=" + chunkText.length() + ", chunkText=\"" + chunkText.replaceAll("\\s+", " ").substring(0, Math.min(50, chunkText.length())) + "...\"");
+                            List<Float> vector = com.chatai.util.EmbeddingUtil.getEmbeddingByBaidu(chunkText, baiduApiKey, baiduEmbeddingModel);
+                            System.out.println("[processAndSaveChunks] embedding vector: " + (vector == null ? "null" : ("size=" + vector.size() + ", first10=" + vector.subList(0, Math.min(10, vector.size())))));
+                            chunk.setEmbedding(new ObjectMapper().writeValueAsString(vector));
+                        } catch (Exception e) {
+                            System.out.println("[processAndSaveChunks] embedding生成失败: " + e.getMessage());
+                            e.printStackTrace();
+                            chunk.setEmbedding("[]");
+                        }
+                        chunkList.add(chunk);
                     }
-                    chunkList.add(chunk);
+                } else {
+                    System.out.println("[processAndSaveChunks] page=" + i + " 内容为空，跳过embedding");
                 }
             }
             document.close();
@@ -156,6 +170,58 @@ public class KnowledgeServiceImpl implements KnowledgeService {
                 }
             }
             doc.close();
+        } else if (fileName.toLowerCase().endsWith(".doc")) {
+            // 处理doc文件（Word 97-2003）
+            HWPFDocument doc = new HWPFDocument(new FileInputStream(file));
+            Range range = doc.getRange();
+            int chunkIndex = 0;
+            System.out.println("[processAndSaveChunks] DOC段落数: " + range.numParagraphs());
+            for (int i = 0; i < range.numParagraphs(); i++) {
+                Paragraph para = range.getParagraph(i);
+                String text = para.text().trim();
+                if (!text.isEmpty()) {
+                    chunkIndex++;
+                    KnowledgeChunk chunk = new KnowledgeChunk();
+                    chunk.setFileId(fileId);
+                    chunk.setContent(text);
+                    chunk.setSection("第" + chunkIndex + "段");
+                    chunk.setChunkIndex(chunkIndex);
+                    try {
+                        System.out.println("[processAndSaveChunks] 生成embedding: 段落=" + chunkIndex);
+                        List<Float> vector = com.chatai.util.EmbeddingUtil.getEmbeddingByBaidu(text, baiduApiKey, baiduEmbeddingModel);
+                        chunk.setEmbedding(new ObjectMapper().writeValueAsString(vector));
+                    } catch (Exception e) {
+                        System.out.println("[processAndSaveChunks] embedding生成失败: " + e.getMessage());
+                        chunk.setEmbedding("[]");
+                    }
+                    chunkList.add(chunk);
+                }
+            }
+            doc.close();
+        } else if (fileName.toLowerCase().endsWith(".txt")) {
+            // 处理txt文件
+            String text = new String(java.nio.file.Files.readAllBytes(file.toPath()), java.nio.charset.StandardCharsets.UTF_8).trim();
+            int chunkSize = 1000;
+            int totalChunks = (text.length() + chunkSize - 1) / chunkSize;
+            for (int j = 0; j < totalChunks; j++) {
+                int start = j * chunkSize;
+                int end = Math.min(text.length(), (j + 1) * chunkSize);
+                String chunkText = text.substring(start, end);
+                KnowledgeChunk chunk = new KnowledgeChunk();
+                chunk.setFileId(fileId);
+                chunk.setContent(chunkText);
+                chunk.setSection("第" + (j + 1) + "段");
+                chunk.setChunkIndex(j + 1);
+                try {
+                    System.out.println("[processAndSaveChunks] 生成embedding: txt chunkIndex=" + (j+1));
+                    List<Float> vector = com.chatai.util.EmbeddingUtil.getEmbeddingByBaidu(chunkText, baiduApiKey, baiduEmbeddingModel);
+                    chunk.setEmbedding(new ObjectMapper().writeValueAsString(vector));
+                } catch (Exception e) {
+                    System.out.println("[processAndSaveChunks] embedding生成失败: " + e.getMessage());
+                    chunk.setEmbedding("[]");
+                }
+                chunkList.add(chunk);
+            }
         } else {
             System.out.println("[processAndSaveChunks] 不支持的文件类型: " + fileName);
             throw new IllegalArgumentException("仅支持PDF和Word文件");
@@ -172,6 +238,10 @@ public class KnowledgeServiceImpl implements KnowledgeService {
         System.out.println("[RAG] query embedding 长度: " + (queryVec != null ? queryVec.size() : 0));
         List<KnowledgeChunk> allChunks = chunkMapper.selectList(null);
         System.out.println("[RAG] 知识分块总数: " + allChunks.size());
+        // 自适应topN
+        int totalChunks = allChunks.size();
+        int dynamicTopN = topN > 0 ? topN : Math.max(5, Math.min(20, totalChunks / 100));
+        System.out.println("[RAG] 动态topN: " + dynamicTopN);
         List<KnowledgeChunkScore> scored = new ArrayList<>();
         for (KnowledgeChunk chunk : allChunks) {
             if (chunk.getEmbedding() == null || chunk.getEmbedding().isEmpty()) {
@@ -203,7 +273,11 @@ public class KnowledgeServiceImpl implements KnowledgeService {
         }
         scored.sort((a, b) -> Double.compare(b.similarity, a.similarity));
         List<KnowledgeChunk> result = new ArrayList<>();
-        for (int i = 0; i < Math.min(topN, scored.size()); i++) {
+        if (scored.isEmpty() || scored.get(0).similarity < 0.2) {
+            // 没有足够相关的知识片段
+            return new ArrayList<>();
+        }
+        for (int i = 0; i < Math.min(dynamicTopN, scored.size()); i++) {
             System.out.println("[RAG] Top" + (i+1) + " 相似度: " + scored.get(i).similarity + " 内容前50字: " + (scored.get(i).chunk.getContent() != null ? scored.get(i).chunk.getContent().substring(0, Math.min(50, scored.get(i).chunk.getContent().length())) : ""));
             result.add(scored.get(i).chunk);
         }
@@ -327,5 +401,41 @@ public class KnowledgeServiceImpl implements KnowledgeService {
             .collect(Collectors.joining())
             .block();
         return aiResult != null && aiResult.trim().toLowerCase().startsWith("true");
+    }
+
+    @Override
+    public List<Knowledge> filterKnowledge(String fileName, String fileType, String description, java.time.LocalDateTime startTime, java.time.LocalDateTime endTime) {
+        com.baomidou.mybatisplus.core.conditions.query.QueryWrapper<Knowledge> wrapper = new com.baomidou.mybatisplus.core.conditions.query.QueryWrapper<>();
+        if (fileName != null && !fileName.trim().isEmpty()) {
+            wrapper.like("file_name", fileName);
+        }
+        if (fileType != null && !fileType.trim().isEmpty() && !"全部".equals(fileType)) {
+            wrapper.eq("file_type", fileType);
+        }
+        if (description != null && !description.trim().isEmpty()) {
+            wrapper.like("description", description);
+        }
+        if (startTime != null) {
+            wrapper.ge("upload_time", startTime);
+        }
+        if (endTime != null) {
+            wrapper.le("upload_time", endTime);
+        }
+        return knowledgeMapper.selectList(wrapper);
+    }
+
+    @Override
+    public void deleteAllKnowledge() {
+        knowledgeMapper.delete(null);
+    }
+
+    @Override
+    public int updateFileName(Long id, String fileName) {
+        Knowledge knowledge = knowledgeMapper.selectById(id);
+        if (knowledge != null) {
+            knowledge.setFileName(fileName);
+            return knowledgeMapper.updateById(knowledge);
+        }
+        return 0;
     }
 } 

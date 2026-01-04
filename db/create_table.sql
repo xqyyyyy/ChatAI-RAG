@@ -5,6 +5,17 @@
 
 -- 使用该数据库
 USE chat_ai;
+
+-- 新增对话表
+CREATE TABLE conversation (
+    id VARCHAR(255) PRIMARY KEY,         -- 对话ID，和chat_messages里的conversation_id一致
+    title VARCHAR(255) NOT NULL,         -- 对话标题
+    agent_type enum('custom','spelling','rednote','knowledge','nanhai') NOT NULL, -- 代理类型
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+    -- 其他元信息字段
+);
+
 create table chat_messages
 (
     id              bigint auto_increment
@@ -12,30 +23,12 @@ create table chat_messages
     conversation_id varchar(255)               not null,
     message_type    enum ('USER', 'ASSISTANT') not null,
     content         text                       not null,
-    created_at      datetime                   not null
+    created_at      datetime                   not null,
+    constraint fk_chat_messages_conversation foreign key (conversation_id) references conversation(id) on delete cascade
 );
 
 create index idx_conversation_id
     on chat_messages (conversation_id);
-
-create table id_agent
-(
-    id         varchar(255)                           not null
-        primary key,
-    agent_type enum ('custom', 'spelling', 'rednote', 'knowledge') not null,
-    created_at datetime                               not null
-);
-
-create table user
-(
-    id          bigint unsigned null,
-    phone       varchar(11)     null,
-    password    varchar(128)    null,
-    nick_name   varchar(32)     null,
-    icon        varchar(255)    null,
-    create_time timestamp       null,
-    update_time timestamp       null
-);
 
 -- 新增对话-文件关联表（多对多）
 create table chat_message_files
